@@ -1,6 +1,6 @@
 # Active Directory : domaine `mdl.sa`, DC1 et DC2
 
-**Statut au 2026-11-26 :** domaine créé, deux contrôleurs de domaine répliqués. Il reste à configurer les DNS croisés, les sites AD et le RODC du site 2.
+**Statut au 2026-12-02 :** domaine créé, deux contrôleurs de domaine répliqués, DNS croisés configurés, sites AD, sous-réseaux et lien de sites en place. Il reste le RODC du site 2.
 **Objectif :** disposer d'un annuaire redondant au siège (deux contrôleurs), base du futur RODC de l'entrepôt.
 
 > Vérifie les noms de machines et les captures avant de publier.
@@ -59,6 +59,48 @@ Résultats :
 - Réplication : **0 échec sur 5**, dans les deux sens.
 - `SYSVOL` et `NETLOGON` présents sur DC2.
 
+### 2.7 DNS croisés (2026-11-30)
+Principe : chaque contrôleur interroge d'abord son partenaire, puis lui-même.
+
+```powershell
+Get-NetAdapter
+Get-DnsClientServerAddress -AddressFamily IPv4
+# Sur SRV-DC1
+Set-DnsClientServerAddress -InterfaceAlias "Ethernet0" -ServerAddresses 10.1.10.11,10.1.10.10
+# Sur SRV-DC2
+Set-DnsClientServerAddress -InterfaceAlias "Ethernet0" -ServerAddresses 10.1.10.10,10.1.10.11
+```
+
+Résultats :
+- **SRV-DC1** : avant, `{127.0.0.1}` seul (réglé par la promotion). Après : `{10.1.10.11, 10.1.10.10}`.
+- **SRV-DC2** : `{10.1.10.10, 10.1.10.11, 127.0.0.1}` (la boucle locale en troisième position).
+- `Resolve-DnsName SRV-DC1` depuis DC2 renvoie `10.1.10.10` ; `Resolve-DnsName SRV-DC2` depuis DC1 renvoie `10.1.10.11`.
+- `dcdiag /test:dns /q` sans sortie sur les deux contrôleurs (aucun échec).
+
+Remarque : les noms des machines virtuelles dans VMware (`SRV-DC01`, `SRV02-AD`) diffèrent des noms d'hôte Windows (`SRV-DC1`, `SRV-DC2`). Les harmoniser, ou noter la correspondance, facilite la documentation.
+
+### 2.8 Sites AD, sous-réseaux et lien de sites (2026-12-02)
+Objectif : décrire la vraie topologie dans l'annuaire, pour que les postes trouvent le contrôleur le plus proche et que la réplication entre bâtiments soit réglée.
+
+```powershell
+Get-ADReplicationSite "Default-First-Site-Name" | Rename-ADObject -NewName "SITE1-SIEGE"
+New-ADReplicationSite -Name "SITE2-ENTREPOT"
+New-ADReplicationSubnet -Name "10.1.0.0/16" -Site "SITE1-SIEGE" -Location "Siège"
+# Sous-réseau 10.2.0.0/16 rattaché à SITE2-ENTREPOT : créé dans l'interface graphique (dssite.msc)
+New-ADReplicationSiteLink -Name "LIEN-SIEGE-ENTREPOT" -SitesIncluded "SITE1-SIEGE","SITE2-ENTREPOT" -Cost 100 -ReplicationFrequencyInMinutes 15 -InterSiteTransportProtocol IP
+```
+
+Résultats (console « Sites et services Active Directory ») :
+- Sites : `SITE1-SIEGE` (avec les serveurs) et `SITE2-ENTREPOT` (vide pour l'instant).
+- Sous-réseaux : `10.1.0.0/16` et `10.2.0.0/16`, chacun rattaché à son site.
+- Liens de sites : `LIEN-SIEGE-ENTREPOT` (coût 100, intervalle 15 minutes) et `DEFAULTIPSITELINK` (coût 100, intervalle 180).
+
+Remarques :
+- Le sous-réseau a été créé une fois en ligne de commande et une fois en interface graphique : le résultat est le même objet dans l'annuaire.
+- Intervalle de 15 minutes choisi pour accélérer les tests du lab. En entreprise, il dépend de la bande passante du lien.
+- Le lien de sites représente le tunnel WireGuard.
+- À vérifier : `DEFAULTIPSITELINK` ne doit pas relier les deux sites en même temps que le lien créé (`Get-ADReplicationSiteLink -Filter * | Select Name, SitesIncluded`).
+
 ## 3. Notions à retenir
 
 **Zone directe et zone inverse**
@@ -73,13 +115,19 @@ Résultats :
 **Pourquoi `-Credential` pour DC2**
 La première promotion créait un domaine : aucun droit à prouver. DC2 rejoint un domaine existant et recevra une copie de tous les comptes : le domaine exige un compte membre de Domain Admins. Le compte local de DC2 n'existe pas dans l'annuaire.
 
+**Sites, sous-réseaux et liens de sites**
+- Un site est un emplacement physique, un groupe de réseaux bien connectés.
+- Un sous-réseau AD rattache une plage d'adresses à un site : l'annuaire place une machine d'après son adresse IP.
+- Un lien de sites dit que deux sites peuvent échanger, avec un coût et un intervalle de réplication. Sans lien, un site est isolé.
+- À l'intérieur d'un site, la réplication est rapide ; entre sites, elle suit l'intervalle du lien.
+
 **Snapshots**
 Une fois la réplication en route, ne pas restaurer le snapshot d'un seul contrôleur sans restaurer l'autre.
 
 ## 4. À faire (points ouverts)
 
-- [ ] **DNS croisés** : DC1 préféré `10.1.10.11`, auxiliaire `10.1.10.10` ; DC2 préféré `10.1.10.10`, auxiliaire `10.1.10.11` (commande `Set-DnsClientServerAddress`, non encore appliquée).
-- [ ] Sites AD : renommer `Default-First-Site-Name` en `SITE1-SIEGE`, créer `SITE2-ENTREPOT`, déclarer les sous-réseaux `10.1.0.0/16` et `10.2.0.0/16`, créer le lien de sites (le tunnel WireGuard).
+- [x] **DNS croisés** : DC1 préféré `10.1.10.11`, auxiliaire `10.1.10.10` ; DC2 préféré `10.1.10.10`, auxiliaire `10.1.10.11` (fait le 2026-11-30, voir 2.7).
+- [x] Sites AD : `SITE1-SIEGE`, `SITE2-ENTREPOT`, sous-réseaux `10.1.0.0/16` et `10.2.0.0/16`, lien `LIEN-SIEGE-ENTREPOT` (fait le 2026-12-02, voir 2.8).
 - [ ] RODC1 sur le site 2, à travers le tunnel (règles de pare-feu à écrire).
 - [ ] Règles de pare-feu de la zone SERVEURS (DNS, Kerberos, LDAP) pour les autres zones.
 - [ ] Mettre à jour `plan-adressage.md` et les schémas avec les noms `SRV-DC1` et `SRV-DC2`.
@@ -94,3 +142,5 @@ Une fois la réplication en route, ne pas restaurer le snapshot d'un seul contr�
 - [ ] `Get-ADDomainController` avec les deux contrôleurs
 - [ ] `repadmin /replsummary` avec 0 échec
 - [ ] `net share` sur DC2 (SYSVOL et NETLOGON)
+- [ ] `Get-DnsClientServerAddress` des deux contrôleurs, `Resolve-DnsName` croisés et `dcdiag /test:dns /q`
+- [ ] Console « Sites et services Active Directory » : sites, sous-réseaux et liens de sites

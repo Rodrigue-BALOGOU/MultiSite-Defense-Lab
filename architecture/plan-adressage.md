@@ -1,7 +1,7 @@
 # Plan d'adressage (version temporaire)
 
 Statut : provisoire, à ajuster pendant la construction du lab.
-Domaine Active Directory : `mdl.lab`
+Domaine Active Directory : `mdl.sa`
 Convention : `10.<site>.<zone>.0/24`. Le site et la zone se lisent dans l'adresse.
 
 ## Réseaux
@@ -35,8 +35,8 @@ Chaque zone est un VMnet en mode host-only, avec le DHCP de VMware désactivé. 
 |---|---|---|
 | OPN-SITE1 | Pare-feu et routeur, site 1 | 10.1.x.1 (une par zone), WAN 10.0.0.1 |
 | OPN-SITE2 | Pare-feu et routeur, site 2 | 10.2.x.1 (une par zone), WAN 10.0.0.2 |
-| DC1 | Contrôleur de domaine | 10.1.10.10 |
-| DC2 | Contrôleur de domaine | 10.1.10.11 |
+| SRV-DC1 | Contrôleur de domaine | 10.1.10.10 |
+| SRV-DC2 | Contrôleur de domaine | 10.1.10.11 |
 | FS1 | Serveur de fichiers | 10.1.10.20 |
 | VEEAM1 | Sauvegarde | 10.1.10.30 |
 | ADM-PC | Poste d'administration IT | 10.1.40.10 |
@@ -44,7 +44,7 @@ Chaque zone est un VMnet en mode host-only, avec le DHCP de VMware désactivé. 
 | ZBX1 | Zabbix | 10.1.60.10 |
 | WZH1 | Wazuh | 10.1.60.11 |
 | GLPI1 | GLPI | 10.1.60.12 |
-| RODC1 | Contrôleur de domaine en lecture seule | 10.2.10.10 |
+| SRV-RODC1 | Contrôleur de domaine en lecture seule | 10.2.10.10 |
 | KALI | Machine d'attaque (sur le WAN) | 10.0.0.3 |
 
 ## DHCP et DNS
@@ -53,4 +53,8 @@ Chaque zone est un VMnet en mode host-only, avec le DHCP de VMware désactivé. 
 - DNS des clients du site 1 : 10.1.10.10, puis 10.1.10.11.
 - DNS des clients du site 2 : 10.2.10.10 (RODC), puis 10.1.10.10.
 
+## Points à vérifier
 
+- Nombre de cartes réseau par VM dans ta version de VMware Workstation : OPN-SITE1 en demande une par zone (6), plus le WAN et le NAT, soit environ 8.
+- Les zones Direction/finance, Personnel et IT n'auront chacune qu'une petite VM cliente pour économiser la RAM.
+- Les règles de filtrage entre zones sont à définir dans une matrice de flux séparée.

@@ -18,8 +18,8 @@ Le réseau est segmenté par politique (sensibilité des données, rôle, niveau
 | Phase | Statut | Documentation |
 |---|---|---|
 | 01 Réseau, pare-feu et VPN | Fait (règles de test à resserrer) | [VPN WireGuard](01-reseau/vpn-wireguard-site-a-site.md), [plan d'adressage](architecture/plan-adressage.md) |
-| 02 Active Directory | En cours : domaine, 2 DC, sites, RODC en place | [DC1 et DC2](02-active-directory/installation-dc1-dc2.md), [RODC](02-active-directory/rodc-site2.md) |
-| 03 Automatisation PowerShell, GLPI, sauvegarde | Prévu | |
+| 02 Active Directory | En cours : domaine, 2 DC, sites, RODC, OU, groupes et 200 utilisateurs en place | [DC1 et DC2](02-active-directory/installation-dc1-dc2.md), [RODC](02-active-directory/rodc-site2.md), [OU, groupes, utilisateurs](02-active-directory/structure-ou-groupes-utilisateurs.md) |
+| 03 Automatisation PowerShell, GLPI, sauvegarde | Commencé : scripts AD faits ; GLPI et Veeam prévus | [Scripts](02-active-directory/scripts/) |
 | 04 Linux | Prévu | |
 | 05 Supervision | Prévu | |
 | 06 Détection et rapports d'incident | Prévu | |
@@ -31,6 +31,7 @@ Le réseau est segmenté par politique (sensibilité des données, rôle, niveau
 - Un domaine **Active Directory** `mdl.sa` avec deux contrôleurs répliqués au siège, un DNS croisé, une zone inverse.
 - Des **sites AD**, des sous-réseaux et un lien de sites qui représente le tunnel.
 - Un **RODC** à l'entrepôt, atteint à travers le tunnel, avec des flux AD ouverts par alias.
+- Une structure de parc créée **par scripts PowerShell** : OU, groupes de sécurité par service (méthode AGDLP) et 200 utilisateurs fictifs.
 
 ## Technologies
 
@@ -38,7 +39,8 @@ Le réseau est segmenté par politique (sensibilité des données, rôle, niveau
 |---|---|
 | VMware Workstation, OPNsense, WireGuard | En place |
 | Windows Server 2022, Active Directory, DNS | En place |
-| PowerShell, GLPI, Veeam | Prévu |
+| PowerShell (scripts Active Directory) | En place |
+| GLPI, Veeam | Prévu |
 | Debian, Nginx | Prévu |
 | Zabbix, Prometheus, Grafana | Prévu |
 | Wazuh, Suricata, Kali Linux | Prévu |
